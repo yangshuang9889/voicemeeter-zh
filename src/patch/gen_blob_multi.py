@@ -8,6 +8,7 @@
   4. 每套 blob 单独 gzip 压缩后再 base64，供 C# 启动器内嵌，减少体积。
 """
 import base64
+import difflib
 import gzip
 import io
 import json
@@ -28,7 +29,17 @@ from extra_zh2 import MULTI
 EXTRA.update(MULTI)
 
 VBDIR = r"C:\Program Files (x86)\VB\Voicemeeter"
-ORIG = os.path.join(VBDIR, "voicemeeter8x64.exe1")
+_PRIV = os.path.normpath(os.path.join(HERE, "..", "..", "_private"))
+# 译文桥梁源：优先安装目录的 .exe1 原厂英文备份，其次仓库 _private 内的旧版副本
+ORIG_CANDIDATES = [
+    os.path.join(VBDIR, "voicemeeter8x64.exe1"),
+    os.path.join(_PRIV, "voicemeeter8x64.exe"),
+]
+ORIG = next((p for p in ORIG_CANDIDATES if os.path.exists(p)), ORIG_CANDIDATES[0])
+
+# 旧版（已汉化）副本用于对齐迁移译文，新版原厂 exe 提供英文原文
+LEGACY_EXE = os.path.join(_PRIV, "voicemeeter8x64.exe")
+CUR_EXE = os.path.join(VBDIR, "voicemeeter8x64.exe")
 
 TARGETS = [
     ("potato_x64", "voicemeeter8x64.exe"),
@@ -106,6 +117,91 @@ def read_utf16(pe, off):
         return buf.decode("utf-16le")
     except Exception:
         return None
+
+
+def _texty(b):
+    """判断字节串是否为可读文本（可 GBK 解码且不含控制字符）。"""
+    if any(c < 0x20 for c in b):
+        return False
+    try:
+        b.decode("gbk")
+    except Exception:
+        return False
+    return True
+
+
+def _zlist(pe, secnames=(".rdata", ".data")):
+    """提取指定节内的 zstring 序列 [(off, bytes)]，含中文条目。"""
+    res = []
+    for name, ra, rs, va in pe.secs:
+        if name not in secnames:
+            continue
+        seg = pe.raw[ra:ra + rs]
+        for m in re.finditer(rb"(?<=\x00)[\x20-\xff]{2,}(?=\x00)", seg):
+            if _texty(m.group()):
+                res.append((ra + m.start(), m.group()))
+    return res
+
+
+def build_off_map(old, new):
+    """用 difflib 对齐新旧 exe 常量池，得到 旧偏移 -> 新偏移 的映射。"""
+    zo, zn = _zlist(old), _zlist(new)
+    sm = difflib.SequenceMatcher(None, [b for _, b in zo], [b for _, b in zn], autojunk=False)
+    omap = {}
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if i1 >= i2:
+            continue
+        if tag == "equal" or (i2 - i1) == (j2 - j1):
+            for i in range(i1, i2):
+                omap[zo[i][0]] = zn[j1 + (i - i1)][0]
+        else:
+            d = (zn[j1][0] - zo[i1][0]) if j1 < len(zn) else 0
+            for i in range(i1, i2):
+                omap[zo[i][0]] = zo[i][0] + d
+    return omap
+
+
+def _read_ascii(pe, off):
+    p = pe.raw.find(b"\x00", off)
+    if p <= off:
+        return None
+    try:
+        s = pe.raw[off:p].decode("ascii")
+    except Exception:
+        return None
+    if any("\u4e00" <= ch <= "\u9fff" for ch in s):
+        return None
+    return s
+
+
+def build_dicts_align():
+    """旧版汉化副本 + 新版英文 exe 对齐，重建 英文原文 -> 中文译文 字典。"""
+    if not (os.path.exists(LEGACY_EXE) and os.path.exists(CUR_EXE)):
+        return {}, {}
+    oldpe, newpe = PE(LEGACY_EXE), PE(CUR_EXE)
+    omap = build_off_map(oldpe, newpe)
+    tbl = json.load(open(os.path.join(HERE, "patch_table.json"), encoding="utf-8"))
+    ansi_map = {}
+    hit = miss = 0
+    for k, zh in tbl.items():
+        off = int(k, 16) if k.lower().startswith("0x") else int(k)
+        noff = omap.get(off)
+        if noff is None:
+            miss += 1
+            continue
+        en = _read_ascii(newpe, noff)
+        if not en:
+            miss += 1
+            continue
+        key = en.strip()
+        if not key or len(key) < 3:
+            miss += 1
+            continue
+        hit += 1
+        if key not in ansi_map:
+            ansi_map[key] = SHORT.get(off, zh)
+    print("对齐迁移: 英文原文回收 %d 条, 未命中 %d 条" % (hit, miss))
+    return ansi_map, {}
 
 
 def build_dicts():
@@ -191,7 +287,7 @@ def gen(pe, ansi_map, utf_map):
         except Exception:
             continue
         key = text.strip()
-        if key in ansi_map:
+        if key in ansi_map and len(key) >= 3:
             add(off, ansi_map[key], 0)
             continue
         sm = SAMP.match(key)
@@ -221,7 +317,13 @@ def gz_b64(data):
 
 def main():
     ansi_map, utf_map = build_dicts()
-    print("字典: ANSI %d 条, UTF16 %d 条" % (len(ansi_map), len(utf_map)))
+    print("字典(基础): ANSI %d 条, UTF16 %d 条" % (len(ansi_map), len(utf_map)))
+    a2, u2 = build_dicts_align()
+    for k, v in a2.items():
+        ansi_map.setdefault(k, v)
+    for k, v in u2.items():
+        utf_map.setdefault(k, v)
+    print("字典(合计): ANSI %d 条, UTF16 %d 条" % (len(ansi_map), len(utf_map)))
 
     out = {}
     summary = []

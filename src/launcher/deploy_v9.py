@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
-"""部署 V1.3（启动器 v9）：编译带 UAC manifest 的启动器并部署到 dist。
+"""部署 V1.4（启动器 v10，适配 Voicemeeter 3.1.3.4）：编译带 UAC manifest 的启动器并部署到 dist。
 
 相比 deploy_v8.py：
   - 源码/产物切到 v9，新增设置窗口、多版本汉化的产物校验
-  - 校验点：requireAdministrator、设置窗口文案、六版本 exe 名、开机自启值名、版本串 V1.3
+  - 校验点：requireAdministrator、设置窗口文案、六版本 exe 名、开机自启值名、版本串 V1.4
   - 旧交付 exe 与旧预览图按版本号备份进 _archive
 
 用法：python src\launcher\deploy_v9.py [--no-deploy]
@@ -38,7 +38,7 @@ def backup(src, name):
         print("[backup]", bak, os.path.getsize(bak))
 
 
-backup(OLD_DIST_EXE, "Voicemeeter8中文启动器_V1.2.exe")
+backup(OLD_DIST_EXE, "Voicemeeter中文启动器_V1.3_v9.exe")
 
 cmd = [CSC, "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
        "/win32manifest:app.manifest",
@@ -65,7 +65,8 @@ def u16(s):
 
 checks = [
     ("requireAdministrator", b"requireAdministrator" in raw),
-    ("版本串 V1.3", u16("V1.3")),
+    ("版本串 V1.4", u16("V1.4")),
+    ("补丁适配标注", u16("Voicemeeter 3.1.3.4")),
     ("设置窗口标题", u16("启动器设置")),
     ("启动秒数项", u16("启动画面等待秒数")),
     ("开机自启项", u16("开机自动启动")),
@@ -77,6 +78,10 @@ checks = [
     ("vm_x86 exe", u16("voicemeeter.exe")),
     ("potato_x86 exe", u16("voicemeeter8.exe")),
     ("设置按钮", u16("设置")),
+    ("崩溃日志目录", u16("logs")),
+    ("崩溃异常提示", u16("启动器遇到异常")),
+    ("汉化失败告知", u16("汉化未成功")),
+    ("更新提醒文案", u16("告诉杨爽该更新")),
     ("体积 > 110KB", len(raw) > 110000),
 ]
 for name, ok in checks:

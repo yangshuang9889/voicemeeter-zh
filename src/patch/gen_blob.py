@@ -3,7 +3,11 @@
 import json, os, struct, base64
 
 TEMP = os.path.dirname(os.path.abspath(__file__))
-ORIG = r"C:\Program Files (x86)\VB\Voicemeeter\voicemeeter8x64.exe1"
+# 译文桥梁源：优先安装目录的 .exe1 原厂备份，其次仓库 _private 内的原厂副本
+_PRIV = os.path.normpath(os.path.join(TEMP, "..", "..", "_private"))
+ORIG = next((p for p in [r"C:\Program Files (x86)\VB\Voicemeeter\voicemeeter8x64.exe1",
+                         os.path.join(_PRIV, "voicemeeter8x64.exe")] if os.path.exists(p)),
+            r"C:\Program Files (x86)\VB\Voicemeeter\voicemeeter8x64.exe1")
 
 SHORT = {
     0x15a9a0: '复制门限', 0x15aa40: '保存门限', 0x15a820: '单', 0x15a830: '单',

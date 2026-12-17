@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-r"""打包 V1.3 分享包（exe + 使用说明 + 分享介绍 + 预览图），并做交付前校验。
+r"""打包 V1.4 分享包（exe + 使用说明 + 分享介绍 + 预览图），并做交付前校验。
 
 用法：python src\launcher\pack_v9.py
-前置：deploy_v9.py 已执行、dist 内四份文件均为 V1.3 内容
+前置：deploy_v9.py 已执行、dist 内四份文件均为 V1.4 内容（补丁适配 Voicemeeter 3.1.3.4）
 """
 import io
 import os
@@ -17,7 +17,7 @@ EXE = os.path.join(DIST, EXE_NAME)
 TXT = os.path.join(DIST, "使用说明.txt")
 MD = os.path.join(DIST, "分享介绍.md")
 PNG = os.path.join(DIST, "启动界面预览.png")
-ZIP = os.path.join(DIST, "Voicemeeter中文启动器_V1.3_分享包.zip")
+ZIP = os.path.join(DIST, "Voicemeeter中文启动器_V1.4_分享包.zip")
 
 # 1) 统一换行 CRLF，避免手改文档混入裸 LF
 for p, enc in ((TXT, "utf-8-sig"), (MD, "utf-8")):
@@ -42,13 +42,16 @@ checks = [
     ("六版本-Banana", u16("voicemeeterpro_x64.exe") in raw),
     ("六版本-VM", u16("voicemeeter_x64.exe") in raw),
     ("启动画面设置按钮", u16("打开配置目录") in raw),
-    ("exe 版本 V1.3", u16("V1.3") in raw),
-    ("说明标题 V1.3", "中文界面启动器 V1.3" in txt),
+    ("exe 版本 V1.4", u16("V1.4") in raw),
+    ("补丁适配标注", u16("Voicemeeter 3.1.3.4") in raw),
+    ("汉化补丁行", u16("汉化补丁") in raw),
+    ("说明标题 V1.4", "中文界面启动器 V1.4" in txt),
+    ("说明适配版本", "Voicemeeter 3.1.3.4" in txt),
     ("说明设置章节", "三、设置窗口（V1.3 新增）" in txt),
     ("说明六版本表", "六个版本与汉化条目数" in txt),
     ("说明自启注册表", "VoicemeeterZHLauncher" in txt),
     ("说明命令行段", "十、命令行参数" in txt),
-    ("分享介绍 V1.3 标题", "启动器 V1.3" in md),
+    ("分享介绍 V1.4 标题", "启动器 V1.4" in md),
     ("分享介绍自启行", "开机自启开关" in md),
     ("分享介绍六版本", "Potato、Banana、Voicemeeter" in md),
     ("预览图存在", os.path.exists(PNG) and os.path.getsize(PNG) > 20000),

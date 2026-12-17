@@ -691,9 +691,14 @@ def build(s, consts):
             if (CBtnRect.Contains(e.Location)) { ConfigInfo.OpenConfigDir(); return; }''')
 
     # 11) 版本串与动态文案
-    s = rep(s, '"中文界面启动器  ·  V1.2  免安装分享版"', '"中文界面启动器  ·  V1.3  免安装分享版"')
+    s = rep(s, '"中文界面启动器  ·  V1.2  免安装分享版"', '"中文界面启动器  ·  V1.4  免安装分享版"')
+    s = rep(s, "        const int W = 600, H = 520;",
+            '        const int W = 600, H = 556;\n'
+            '        internal const string PATCH_VER = "V1.4";\n'
+            '        internal const string PATCH_TARGET = "Voicemeeter 3.1.3.4";')
     s = rep(s, 'DrawInfo(g, "适用版本", "Voicemeeter Potato 8.x (64 位)", y, FgMain); y += 42f;',
-            'DrawInfo(g, "适用版本", Target == null ? "Voicemeeter" : Target.Display, y, FgMain); y += 42f;')
+            'DrawInfo(g, "适用版本", Target == null ? "Voicemeeter" : Target.Display, y, FgMain); y += 34f;\n'
+            '            DrawInfo(g, "汉化补丁", "VMCN " + PATCH_VER + "  ·  适配 " + PATCH_TARGET, y, Gold); y += 42f;')
     s = rep(s, 'DrawBullet(g, "1043 条界面文本汉化：菜单、设置面板、对话框与悬停提示", y); y += 24f;',
             'DrawBullet(g, (Target == null ? 0 : Target.Count) + " 条界面文本汉化：菜单、设置面板、对话框与悬停提示", y); y += 24f;')
     s = rep(s, 'DrawBullet(g, "适用 Windows 10 / 11，需已安装 Voicemeeter Potato 8.x 64 位", y); y += 30f;',
@@ -763,8 +768,125 @@ def build(s, consts):
 
             Button bClose = MkBtn("关闭", 510, 12, 80);''')
 
+    # 16) 崩溃日志 + 汉化失败告知 + 启动画面第二排文案（版本号保持 V1.4 不变）
+    CRASH = r'''        // ===== 崩溃日志 / 诊断 =====
+        internal static int LastOk = 0;
+        internal static int LastTotal = 0;
+        internal static string CrashContext = null;
+
+        internal static string LogDir()
+        {
+            string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "VoicemeeterZH", "logs");
+            try { if (!Directory.Exists(d)) Directory.CreateDirectory(d); } catch { }
+            return d;
+        }
+
+        internal static string WriteLog(string msg)
+        {
+            try
+            {
+                string f = Path.Combine(LogDir(),
+                    "launcher-" + DateTime.Now.ToString("yyyyMMdd") + ".log");
+                StringBuilder sb = new StringBuilder();
+                sb.AppendLine("[" + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff") + "] " + msg);
+                if (CrashContext == null)
+                {
+                    CrashContext = "启动器 " + SplashForm.PATCH_VER + " / 系统 " + Environment.OSVersion.VersionString
+                        + " / " + (IntPtr.Size * 8) + " 位 / " + Application.ExecutablePath;
+                    sb.AppendLine("    环境: " + CrashContext);
+                }
+                File.AppendAllText(f, sb.ToString(), Encoding.UTF8);
+                return f;
+            }
+            catch { return null; }
+        }
+
+        internal static void InstallCrashHandlers()
+        {
+            AppDomain.CurrentDomain.UnhandledException += delegate(object s, UnhandledExceptionEventArgs e)
+            {
+                DumpCrash("未处理异常", Convert.ToString(e.ExceptionObject));
+            };
+            Application.ThreadException += delegate(object s, System.Threading.ThreadExceptionEventArgs e)
+            {
+                DumpCrash("界面线程异常", Convert.ToString(e.Exception));
+            };
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        }
+
+        static void DumpCrash(string kind, string detail)
+        {
+            string path = WriteLog(kind + "：" + detail);
+            try
+            {
+                MessageBox.Show("启动器遇到异常，日志已保存到：\n" + (path == null ? "（写入失败）" : path)
+                    + "\n\n请把这段日志发给杨爽，方便定位问题。",
+                    "Voicemeeter 中文启动器 · 异常", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch { }
+        }
+
+        internal static void OpenLogDir()
+        {
+            try { Process.Start("explorer.exe", LogDir()); } catch { }
+        }
+'''
+    s = rep(s, "        [STAThread]", CRASH + "\n        [STAThread]")
+    s = rep(s, "            InitTargets();", "            InstallCrashHandlers();\n            InitTargets();")
+    s = rep(s, "            return ok > total * 8 / 10;",
+            "            LastOk = ok; LastTotal = total;\n            return ok > total * 8 / 10;")
+
+    # 17) 汉化失败：明确告知 + 落日志 + 一键打开日志目录
+    fail_lines = [
+        '            if (!patched)',
+        '            {',
+        '                string lg = WriteLog("汉化未成功 / key=" + key + " / 文件=" + ti.FileName',
+        '                    + " / 命中=" + LastOk + "/" + LastTotal);',
+        '                string msg = "汉化没有成功，Voicemeeter 已按原版（英文）界面启动。" + Environment.NewLine + Environment.NewLine',
+        '                    + "多半是 Voicemeeter 刚更新过，补丁还没适配新版本。" + Environment.NewLine',
+        '                    + "麻烦告诉杨爽一声：该更新汉化补丁了。" + Environment.NewLine + Environment.NewLine',
+        '                    + "目标程序：" + ti.FileName + Environment.NewLine',
+        '                    + "命中条目：" + LastOk + " / " + LastTotal + Environment.NewLine',
+        '                    + "日志文件：" + (lg == null ? "（写入失败）" : lg) + Environment.NewLine',
+        '                    + Environment.NewLine + "点「是」打开日志目录。";',
+        '                DialogResult dr = MessageBox.Show(msg, "汉化未成功",',
+        '                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning);',
+        '                if (dr == DialogResult.Yes) OpenLogDir();',
+        '            }',
+        '            else',
+        '            {',
+        '                WriteLog("汉化成功 / key=" + key + " / 文件=" + ti.FileName',
+        '                    + " / 命中=" + LastOk + "/" + LastTotal);',
+        '            }',
+    ]
+    fail_body = "\n".join(fail_lines)
+    s, nf = re.subn(r'            if \(!patched\)\r?\n                MessageBox\.Show\("界面汉化补丁未能应用.*?MessageBoxIcon\.Warning\);',
+                    lambda mm: fail_body, s, flags=re.S)
+    assert nf == 1, "汉化失败分支匹配数=%d" % nf
+
+    # 18) 启动画面第二排文案（原「制作工具 Marvis」）
+    s, n = re.subn(r'DrawInfo\(g, "制作工具", "Marvis", y, FgMain\);',
+                   'DrawInfo(g, "提醒", "告诉杨爽该更新", y, Gold);', s)
+    assert n == 1, "DrawInfo 制作工具 行数=%d" % n
+
+
     # 15) 插入 SettingsForm 类（放在 LicenseForm 之前）
     s = rep(s, "\n    class LicenseForm : Form\n", "\n" + SETTINGS_FORM + "\n    class LicenseForm : Form\n")
+    # 步骤19 异常路径日志（崩溃诊断）
+    L10 = chr(10)
+    s = rep(s, "            if (exePath == null || !File.Exists(exePath))" + L10 + "            {" + L10,
+            "            if (exePath == null || !File.Exists(exePath))" + L10 + "            {" + L10 +
+            "                WriteLog(\"找不到目标程序 / key=\" + key + \" / 期望=\" + ti.FileName);" + L10)
+
+    s = rep(s, "            if (running.Length > 0)" + L10 + "            {" + L10,
+            "            if (running.Length > 0)" + L10 + "            {" + L10 +
+            "                WriteLog(\"检测到目标程序正在运行 / 文件=\" + exePath);" + L10)
+
+    s = rep(s, "                MessageBox.Show(\"启动失败，错误码：\"",
+            "                WriteLog(\"启动失败 / 错误码=\" + Marshal.GetLastWin32Error());" + L10 +
+            "                MessageBox.Show(\"启动失败，错误码：\"")
+
     return s
 
 
@@ -782,13 +904,19 @@ def main():
 
     j = json.load(io.open(BLOBS, "r", encoding="utf-8"))
     counts = {"potato_x64": n_potato}
+    potato_b64 = gz_b64(old_blob)
+    # 优先采用 patch_blobs_multi.json 中的新版 potato_x64 blob（适配新版 exe）
+    if "potato_x64" in j and j["potato_x64"].get("b64"):
+        counts["potato_x64"] = j["potato_x64"]["count"]
+        potato_b64 = j["potato_x64"]["b64"]
+        print("[potato_x64] 采用 patch_blobs_multi.json: %d 条" % counts["potato_x64"])
     for k, v in j.items():
         if k == "potato_x64":
             continue
         counts[k] = v["count"]
 
     consts = ""
-    consts += cs_const("GZ_POTATO_X64", gz_b64(old_blob))
+    consts += cs_const("GZ_POTATO_X64", potato_b64)
     name_map = {
         "potato_x86": "GZ_POTATO_X86",
         "banana_x64": "GZ_BANANA_X64",
