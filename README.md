@@ -1,14 +1,3 @@
-﻿---
-AIGC:
-    Label: "1"
-    ContentProducer: 001191440300708461136T1XGW3
-    ProduceID: b39d940f30a0c1cf547a23c927f28498_42b3c2b8fa6011f1afe0525400d738b0
-    ReservedCode1: nnRm7Z+zM5kI/TNLUJJMBTS9qt3itCOo27o5d12gcUZ6HcDnfIw+KsP078ivIsIeHdbZNQk5oL6xlHHFWyc1qDgvnqsP4yWbGiuZem8p0VXXGKfb3gAsDsHsqKlNtrLfrQMl0bmdzqNaPC9b1vgx00Buyl8n+DZZJWlQMYI5/TgtYxtsMZGULykZQWw=
-    ContentPropagator: 001191440300708461136T1XGW3
-    PropagateID: b39d940f30a0c1cf547a23c927f28498_42b3c2b8fa6011f1afe0525400d738b0
-    ReservedCode2: nnRm7Z+zM5kI/TNLUJJMBTS9qt3itCOo27o5d12gcUZ6HcDnfIw+KsP078ivIsIeHdbZNQk5oL6xlHHFWyc1qDgvnqsP4yWbGiuZem8p0VXXGKfb3gAsDsHsqKlNtrLfrQMl0bmdzqNaPC9b1vgx00Buyl8n+DZZJWlQMYI5/TgtYxtsMZGULykZQWw=
----
-
 ﻿# Voicemeeter 中文启动器（VM8CN）
 
 [![Release](https://img.shields.io/github/v/release/yangshuang9889/voicemeeter-zh?label=release)](https://github.com/yangshuang9889/voicemeeter-zh/releases/latest)
@@ -144,4 +133,3 @@ csc.exe /nologo /target:winexe /platform:x64 /optimize+ /win32manifest:app.manif
 Voicemeeter 及其相关商标、程序版权归 VB-Audio Software 所有，本项目与 VB-Audio 无任何隶属关系。
 
 制作：杨爽工作室 ｜ 制作工具：Marvis ｜ 实测环境：Windows 11 Build 26300 + Voicemeeter Potato 3.1.3.4 x64 / Banana / Voicemeeter 3.1.3.4
-*（内容由AI生成，仅供参考）*
