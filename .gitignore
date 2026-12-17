@@ -49,3 +49,6 @@ desktop.ini
 # V1.3 å½’æ¡£ä¸Žä¸­é—´äº§ç‰©
 src/launcher/_archive/
 src/patch/patch_blob_b64.txt
+
+# ±¾µØ±¸·Ý
+*.bak
